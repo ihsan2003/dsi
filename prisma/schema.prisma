@@ -1,0 +1,686 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "mysql"
+    url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                Int  @id @default(autoincrement())
+  userId            Int
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt @default(now())
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           Int   @id @default(autoincrement())
+  sessionToken String   @unique
+  userId       Int
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt @default(now())
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt @default(now())
+
+  @@unique([identifier, token])
+}
+
+model User {
+  id                       Int                @id @default(autoincrement())
+  name                     String?
+  email                    String                @unique
+  emailVerified            DateTime?
+  password                 String?
+  image                    String?
+  role                     String                @default("DEMANDEUR")
+  structure                String?
+  fonction                 String?
+  actif                    Boolean               @default(true)
+  derniereConnexion        DateTime?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  accounts                 Account[]
+  sessions                 Session[]
+  demandesSoumises         DemandeHabilitation[] @relation("DemandesSoumises")
+  demandesResponsable      DemandeHabilitation[] @relation("DemandesResponsable")
+  journalAudit             JournalAudit[]
+  habilitations            Habilitation[]        @relation("HabilitationsBeneficiaire")
+  applicationsProprietaire Application[]         @relation("ApplicationsProprietaire")
+  comptes                  CompteApplicatif[]    @relation("ComptesTitulaire")
+  uniteId                  Int?
+  unite                    UniteOrganisationnelle? @relation("MembresUnite", fields: [uniteId], references: [id])
+  unitesResponsable        UniteOrganisationnelle[] @relation("ResponsableUnite")
+  affectations             AffectationUnite[]      @relation("AffectationsUtilisateur")
+  responsabilites          ResponsabiliteUnite[]   @relation("ResponsabilitesUtilisateur")
+  connexions               HistoriqueConnexion[]   @relation("ConnexionsUtilisateur")
+}
+
+model HistoriqueConnexion {
+  id            Int   @id @default(autoincrement())
+  utilisateurId Int
+  utilisateur   User     @relation("ConnexionsUtilisateur", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  adresseIp     String?
+  userAgent     String?
+  succes        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt @default(now())
+
+  @@index([utilisateurId])
+  @@index([createdAt])
+}
+
+model DemandeHabilitation {
+  id                 Int         @id @default(autoincrement())
+  demandeurId        Int
+  demandeur          User           @relation("DemandesSoumises", fields: [demandeurId], references: [id])
+  nomComplet         String
+  fonction           String
+  structure          String
+  responsableId      Int
+  responsable        User           @relation("DemandesResponsable", fields: [responsableId], references: [id])
+  application        String
+  applicationId      Int?
+  applicationRef     Application?   @relation(fields: [applicationId], references: [id])
+  roleId             Int?
+  roleRef            Role?          @relation(fields: [roleId], references: [id])
+  conflitSoD         String?
+  profilDemande      String
+  niveauPrivilege    String         @default("STANDARD")
+  justification      String
+  dureeValidite      String         @default("PERMANENTE")
+  dateFinValidite    DateTime?
+  statut             String         @default("EN_ATTENTE_RESPONSABLE")
+  commentaireRH      String?
+  commentaireRSSI    String?
+  commentaireAdmin   String?
+  dateValidationRH   DateTime?
+  dateValidationRSSI DateTime?
+  dateAttribution    DateTime?
+  glpiTicketId       String?
+  glpiTicketTitre    String?
+  glpiTicketStatut   String?
+  glpiTicketUrl      String?
+  glpiLiePar         String?
+  glpiLieParNom      String?
+  glpiDateLiaison    DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  habilitations      Habilitation[]
+  approbations       Approbation[]
+
+  @@index([demandeurId])
+  @@index([responsableId])
+  @@index([statut])
+  @@index([niveauPrivilege])
+}
+
+model JournalAudit {
+  id         Int   @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  details    String?
+  cible      String?
+  entityType String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entityType])
+}
+
+model Approbation {
+  id             Int              @id @default(autoincrement())
+  demandeId      Int
+  demande        DemandeHabilitation @relation(fields: [demandeId], references: [id], onDelete: Cascade)
+  niveau         String
+  decision       String
+  approbateurId  String?
+  approbateurNom String?
+  role           String?
+  commentaire    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt @default(now())
+
+  @@unique([demandeId, niveau])
+  @@index([demandeId])
+  @@index([decision])
+}
+
+model Revocation {
+  id                Int       @id @default(autoincrement())
+  habilitationId    Int
+  habilitation      Habilitation @relation(fields: [habilitationId], references: [id], onDelete: Cascade)
+  type              String       @default("REVOCATION")
+  motif             String?
+  applicationLibelle String?
+  beneficiaireNom   String?
+  effectueePar      String?
+  effectueeParNom   String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt @default(now())
+
+  @@index([habilitationId])
+  @@index([type])
+}
+
+model RevueDroits {
+  id           Int    @id @default(autoincrement())
+  titre        String
+  type         String    @default("TRIMESTRIELLE")
+  statut       String    @default("EN_COURS")
+  dateDebut    DateTime  @default(now())
+  dateFin      DateTime?
+  observations String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Application {
+  id             Int                @id @default(autoincrement())
+  code           String                @unique
+  nom            String
+  description    String?
+  proprietaireId Int?
+  proprietaire   User?                 @relation("ApplicationsProprietaire", fields: [proprietaireId], references: [id])
+  criticite      String                @default("MOYENNE")
+  statut         String                @default("ACTIF")
+  dateDebutExploitation DateTime?
+  contraintesLimites    String?
+  typeDeveloppement     String?
+  typeUtilisation       String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  ressources     Ressource[]
+  demandes       DemandeHabilitation[]
+  comptes        CompteApplicatif[]
+  systemeId      Int?
+  systeme        Systeme?              @relation(fields: [systemeId], references: [id])
+
+  @@index([criticite])
+  @@index([systemeId])
+}
+
+model Systeme {
+  id            Int          @id @default(autoincrement())
+  code          String          @unique
+  nom           String
+  type          String          @default("SERVEUR")
+  environnement String?
+  statut        String          @default("ACTIF")
+  description   String?
+  hebergement   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  applications  Application[]
+  bases         BaseDeDonnees[]
+
+  @@index([type])
+  @@index([statut])
+}
+
+model BaseDeDonnees {
+  id            Int   @id @default(autoincrement())
+  nom           String
+  type          String   @default("POSTGRESQL")
+  version       String?
+  environnement String?
+  criticite     String   @default("MOYENNE")
+  statut        String   @default("ACTIF")
+  systemeId     Int?
+  systeme       Systeme? @relation(fields: [systemeId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([systemeId])
+  @@index([type])
+}
+
+model Ressource {
+  id            Int      @id @default(autoincrement())
+  applicationId Int
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  nom           String
+  type          String
+  environnement String?
+  criticite     String      @default("MOYENNE")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt @default(now())
+
+  @@index([applicationId])
+}
+
+model Role {
+  id          Int                @id @default(autoincrement())
+  code        String                @unique
+  nom         String
+  description String?
+  privilegie  Boolean               @default(false)
+  actif       Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  permissions RolePermission[]
+  demandes    DemandeHabilitation[]
+}
+
+model Permission {
+  id        Int           @id @default(autoincrement())
+  code      String           @unique
+  nom       String
+  action    String
+  niveau    String           @default("NORMAL")
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt @default(now())
+  roles     RolePermission[]
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt @default(now())
+
+  @@id([roleId, permissionId])
+}
+
+model Habilitation {
+  id                 Int               @id @default(autoincrement())
+  beneficiaireId     Int
+  beneficiaire       User                 @relation("HabilitationsBeneficiaire", fields: [beneficiaireId], references: [id])
+  demandeId          Int?
+  demande            DemandeHabilitation? @relation(fields: [demandeId], references: [id])
+  applicationId      Int?
+  roleId             Int?
+  applicationLibelle String
+  profil             String
+  niveauPrivilege    String               @default("STANDARD")
+  attribueePar       String?
+  attribueeParNom    String?
+  dateDebut          DateTime             @default(now())
+  dateFin            DateTime?
+  statut             String               @default("ACTIVE")
+  motifRevocation    String?
+  dateRevocation     DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  revocations        Revocation[]
+
+  @@index([beneficiaireId])
+  @@index([statut])
+}
+
+model RegleSoD {
+  id           Int   @id @default(autoincrement())
+  code         String   @unique
+  libelle      String
+  description  String?
+  niveauRisque String   @default("ELEVE")
+  traitement   String   @default("BLOCAGE")
+  roleA        String
+  roleB        String
+  actif        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt @default(now())
+}
+
+model Exception {
+  id                      Int   @id @default(autoincrement())
+  numero                  String   @unique
+  demandeId               String?
+  beneficiaireId          Int?
+  motif                   String
+  descriptionRisque       String
+  controlesCompensatoires String
+  approuveePar            String?
+  approuveeParNom         String?
+  dateDebut               DateTime @default(now())
+  dateFin                 DateTime
+  statut                  String   @default("ACTIVE")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt @default(now())
+
+  @@index([statut])
+}
+
+model CampagneRevue {
+  id          Int       @id @default(autoincrement())
+  titre       String
+  type        String       @default("PERIODIQUE")
+  perimetre   String       @default("TOUS")
+  statut      String       @default("EN_COURS")
+  dateDebut   DateTime     @default(now())
+  dateCloture DateTime?
+  createdBy   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt @default(now())
+  lignes      LigneRevue[]
+}
+
+model CompteApplicatif {
+  id            Int       @id @default(autoincrement())
+  identifiant   String       @unique
+  libelle       String?
+  type          String       @default("NOMINATIF")
+  annuaire      String       @default("AD")
+  titulaireId   Int?
+  titulaire     User?        @relation("ComptesTitulaire", fields: [titulaireId], references: [id])
+  applicationId Int?
+  application   Application? @relation(fields: [applicationId], references: [id])
+  systeme       String?
+  aPrivilege    Boolean      @default(false)
+  statut        String       @default("ACTIF")
+  derniereRotationMdp DateTime?
+  dateDesactivation   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([type])
+  @@index([statut])
+  @@index([aPrivilege])
+  @@index([titulaireId])
+}
+
+model Entite {
+  id          Int                   @id @default(autoincrement())
+  code        String                   @unique
+  nom         String
+  description String?
+  type        String                   @default("ENTITE")
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  unites      UniteOrganisationnelle[]
+}
+
+model UniteOrganisationnelle {
+  id            Int                   @id @default(autoincrement())
+  code          String                   @unique
+  nom           String
+  description   String?
+  entiteId      Int?
+  entite        Entite?                  @relation(fields: [entiteId], references: [id])
+  parentId      Int?
+  parent        UniteOrganisationnelle?  @relation("HierarchieUnite", fields: [parentId], references: [id])
+  enfants       UniteOrganisationnelle[] @relation("HierarchieUnite")
+  responsableId Int?
+  responsable   User?                    @relation("ResponsableUnite", fields: [responsableId], references: [id])
+  membres       User[]                   @relation("MembresUnite")
+  affectations  AffectationUnite[]       @relation("AffectationsUnite")
+  responsabilites ResponsabiliteUnite[]  @relation("ResponsabilitesUnite")
+  adresse       String?
+  longitude     Float?
+  latitude      Float?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  @@index([entiteId])
+  @@index([parentId])
+  @@index([responsableId])
+}
+
+// Historique des affectations d'un utilisateur à une unité organisationnelle.
+// Une seule affectation active à la fois par utilisateur (active = true, dateRetrait = null) ;
+// les affectations passées sont conservées avec leur date de retrait.
+model AffectationUnite {
+  id             Int                  @id @default(autoincrement())
+  utilisateurId  Int
+  utilisateur    User                    @relation("AffectationsUtilisateur", fields: [utilisateurId], references: [id], onDelete: Cascade)
+  uniteId        Int?
+  unite          UniteOrganisationnelle? @relation("AffectationsUnite", fields: [uniteId], references: [id], onDelete: SetNull)
+  uniteNom       String
+  entiteNom      String?
+  dateAffectation DateTime               @default(now())
+  dateRetrait    DateTime?
+  active         Boolean                 @default(true)
+  affectePar     String?
+  affecteParNom  String?
+  motif          String?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt @default(now())
+
+  @@index([utilisateurId])
+  @@index([uniteId])
+  @@index([active])
+}
+
+// Historique des responsables d'une unite organisationnelle (relation plusieurs-a-plusieurs temporelle).
+// Une seule responsabilite active a la fois par unite (active = true, dateFin = null) ;
+// les responsabilites passees sont conservees avec leur date de fin.
+model ResponsabiliteUnite {
+  id             Int                  @id @default(autoincrement())
+  uniteId        Int
+  unite          UniteOrganisationnelle  @relation("ResponsabilitesUnite", fields: [uniteId], references: [id], onDelete: Cascade)
+  responsableId  Int
+  responsable    User                    @relation("ResponsabilitesUtilisateur", fields: [responsableId], references: [id], onDelete: Cascade)
+  uniteNom       String
+  responsableNom String
+  dateDebut      DateTime                @default(now())
+  dateFin        DateTime?
+  active         Boolean                 @default(true)
+  affectePar     String?
+  affecteParNom  String?
+  motif          String?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt @default(now())
+
+  @@index([uniteId])
+  @@index([responsableId])
+  @@index([active])
+}
+
+model LigneRevue {
+  id             Int        @id @default(autoincrement())
+  campagneId     Int
+  campagne       CampagneRevue @relation(fields: [campagneId], references: [id], onDelete: Cascade)
+  habilitationId Int
+  reviewerId     String?
+  decision       String        @default("EN_ATTENTE")
+  commentaire    String?
+  dateDecision   DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt @default(now())
+
+  @@index([campagneId])
+}
+
+model RegleConformite {
+  id          Int   @id @default(autoincrement())
+  code        String   @unique
+  nom         String
+  description String?
+  categorie   String   @default("ACCES")
+  reference   String?
+  severite    String   @default("MOYENNE")
+  statut      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([categorie])
+  @@index([statut])
+}
+
+model EvaluationRisque {
+  id                Int   @id @default(autoincrement())
+  titre             String
+  description       String?
+  cible             String?
+  categorie         String?
+  niveauRisque      String   @default("MOYEN")
+  probabilite       String?
+  impact            String?
+  mesureAttenuation String?
+  statut            String   @default("OUVERTE")
+  dateEvaluation    DateTime @default(now())
+  evaluateur        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([niveauRisque])
+  @@index([statut])
+}
+
+model EvenementSecurite {
+  id                 Int   @id @default(autoincrement())
+  type               String   @default("INCIDENT")
+  source             String?
+  severite           String   @default("INFO")
+  description        String?
+  statut             String   @default("NOUVEAU")
+  utilisateurConcerne String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt @default(now())
+
+  @@index([severite])
+  @@index([statut])
+  @@index([type])
+}
+
+model ParametreValeur {
+  id          Int   @id @default(autoincrement())
+  categorie   String
+  code        String
+  libelle     String
+  description String?
+  couleur     String?
+  ordre       Int      @default(0)
+  actif       Boolean  @default(true)
+  protege     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([categorie, code])
+  @@index([categorie])
+  @@index([actif])
+}
+
+model ImportJournal {
+  id           Int       @id @default(autoincrement())
+  source       String
+  nomFichier   String
+  nbLignes     Int       @default(0)
+  nbRapproches Int       @default(0)
+  periodeDebut DateTime?
+  periodeFin   DateTime?
+  importePar   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt @default(now())
+  activites    ActiviteReferentiel[]
+
+  @@index([source])
+  @@index([createdAt])
+}
+
+model ActiviteReferentiel {
+  id                Int           @id @default(autoincrement())
+  importId          Int
+  import            ImportJournal @relation(fields: [importId], references: [id], onDelete: Cascade)
+  source            String
+  compteIdentifiant String
+  utilisateurEmail  String?
+  application       String?
+  action            String?
+  resultat          String?
+  adresseIp         String?
+  dateActivite      DateTime
+  utilisateurId     Int?
+  compteId          Int?
+  createdAt         DateTime      @default(now())
+
+  @@index([importId])
+  @@index([source])
+  @@index([compteIdentifiant])
+  @@index([utilisateurEmail])
+  @@index([dateActivite])
+}
+
+model ImportAttribution {
+  id           Int       @id @default(autoincrement())
+  source       String
+  nomFichier   String
+  nbLignes     Int       @default(0)
+  nbRapproches Int       @default(0)
+  importePar   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt @default(now())
+  attributions AttributionReelle[]
+
+  @@index([source])
+  @@index([createdAt])
+}
+
+model AttributionReelle {
+  id                Int               @id @default(autoincrement())
+  importId          Int
+  import            ImportAttribution @relation(fields: [importId], references: [id], onDelete: Cascade)
+  source            String
+  compteIdentifiant String
+  utilisateurEmail  String?
+  roleCode          String?
+  roleNom           String?
+  privilegie        Boolean           @default(false)
+  application       String?
+  dateConstat       DateTime
+  utilisateurId     Int?
+  compteId          Int?
+  roleId            Int?
+  createdAt         DateTime          @default(now())
+
+  @@index([importId])
+  @@index([source])
+  @@index([compteIdentifiant])
+  @@index([utilisateurEmail])
+  @@index([roleCode])
+}
+
+model SnapshotReconciliation {
+  id                  Int      @id @default(autoincrement())
+  dateSnapshot        DateTime @default(now())
+  origine             String   @default("MANUEL")
+  seuilJours          Int      @default(90)
+  totalEcarts         Int      @default(0)
+  critiques           Int      @default(0)
+  eleves              Int      @default(0)
+  moyens              Int      @default(0)
+  faibles             Int      @default(0)
+  privilegeNonDeclare Int      @default(0)
+  droitNonDeclare     Int      @default(0)
+  droitFantome        Int      @default(0)
+  habilitationDormante Int     @default(0)
+  compteNonUtilise    Int      @default(0)
+  activiteSansHab     Int      @default(0)
+  ecartPrivilege      Int      @default(0)
+  titulaireInvalide   Int      @default(0)
+  compteSansHab       Int      @default(0)
+  habSansCompte       Int      @default(0)
+  scoreMax            Int      @default(0)
+  scoreMoyen          Int      @default(0)
+  creePar             String?
+  createdAt           DateTime @default(now())
+
+  @@index([dateSnapshot])
+  @@index([origine])
+}

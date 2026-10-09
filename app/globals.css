@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 218 53% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 53% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 53% 16%;
+    --primary: 218 53% 26%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 214 32% 91%;
+    --secondary-foreground: 218 53% 20%;
+    --muted: 214 20% 94%;
+    --muted-foreground: 215 16% 43%;
+    --accent: 214 32% 91%;
+    --accent-foreground: 218 53% 20%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 10%;
+    --border: 214 20% 88%;
+    --input: 214 20% 88%;
+    --ring: 218 53% 26%;
+    --radius: 0.625rem;
+
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+    --duration-fast: 150ms;
+    --duration-normal: 250ms;
+    --duration-slow: 350ms;
+
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    --spacing-2xl: 48px;
+    --spacing-3xl: 64px;
+  }
+
+  .dark {
+    --background: 218 53% 10%;
+    --foreground: 210 20% 98%;
+    --card: 218 53% 14%;
+    --card-foreground: 210 20% 98%;
+    --popover: 218 53% 14%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 213 60% 55%;
+    --primary-foreground: 0 0% 10%;
+    --secondary: 218 40% 20%;
+    --secondary-foreground: 210 20% 90%;
+    --muted: 218 40% 18%;
+    --muted-foreground: 215 16% 60%;
+    --accent: 218 40% 20%;
+    --accent-foreground: 210 20% 90%;
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 218 40% 22%;
+    --input: 218 40% 22%;
+    --ring: 213 60% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+/* ===== Organigramme visuel (arbre descendant avec connecteurs) ===== */
+.orgchart-scroll { overflow-x: auto; overflow-y: hidden; padding: 8px 4px 16px; }
+ul.orgchart, ul.orgchart ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.orgchart ul { padding-top: 26px; }
+ul.orgchart li {
+  list-style: none;
+  position: relative;
+  padding: 26px 10px 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* connecteurs horizontaux vers le parent */
+ul.orgchart li::before,
+ul.orgchart li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 50%;
+  border-top: 2px solid #b9c2d0;
+  width: 50%;
+  height: 26px;
+}
+ul.orgchart li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid #b9c2d0;
+}
+ul.orgchart li:only-child::before,
+ul.orgchart li:only-child::after { display: none; }
+ul.orgchart li:only-child { padding-top: 0; }
+/* les noeuds racines (enfants directs de la liste principale) n'ont pas de parent : pas de connecteur ni de padding en haut */
+ul.orgchart > li::before,
+ul.orgchart > li::after { display: none; }
+ul.orgchart > li { padding-top: 0; }
+/* espace horizontal entre plusieurs arbres racines */
+ul.orgchart { gap: 24px; align-items: flex-start; }
+ul.orgchart li:first-child::before,
+ul.orgchart li:last-child::after { border: 0 none; }
+ul.orgchart li:last-child::before {
+  border-right: 2px solid #b9c2d0;
+  border-radius: 0 6px 0 0;
+}
+ul.orgchart li:first-child::after { border-radius: 6px 0 0 0; }
+/* connecteur vertical descendant depuis le parent */
+ul.orgchart ul::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-left: 2px solid #b9c2d0;
+  width: 0;
+  height: 26px;
+}
+.orgchart-node {
+  cursor: pointer;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 150px;
+  max-width: 210px;
+  text-align: center;
+  transition: transform .12s ease, box-shadow .12s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+}
+.orgchart-node:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0,0,0,.16);
+}
